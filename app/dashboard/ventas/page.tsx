@@ -14,6 +14,14 @@ type Venta = {
   createdAt: string
 }
 
+type ClienteItem = {
+  id: number
+  nombre: string
+  email: string
+  telefono: string
+  estado: string
+}
+
 type Producto = {
   id: number
   nombre: string
@@ -28,6 +36,16 @@ type NuevaVenta = {
   cliente: string
   monto: number
   metodo: string
+}
+
+type Factura = {
+  id: number
+  producto: string
+  cliente: string
+  monto: number
+  metodo: string
+  vuelto: number
+  fecha: string
 }
 
 const API = 'http://localhost:3001'
@@ -45,11 +63,19 @@ const ventaVacia: NuevaVenta = { productoId: 0, cliente: '', monto: 0, metodo: '
 export default function VentasPage() {
   const [ventas, setVentas] = useState<Venta[]>([])
   const [productos, setProductos] = useState<Producto[]>([])
+  const [clientes, setClientes] = useState<ClienteItem[]>([])
   const [filtro, setFiltro] = useState('Todas')
   const [busqueda, setBusqueda] = useState('')
   const [modalAbierto, setModalAbierto] = useState(false)
   const [nuevaVenta, setNuevaVenta] = useState<NuevaVenta>(ventaVacia)
   const [errorForm, setErrorForm] = useState('')
+  const [factura, setFactura] = useState<Factura | null>(null)
+  const [pagaConInput, setPagaConInput] = useState('')
+
+  const productoSeleccionado = productos.find((p) => p.id === nuevaVenta.productoId)
+  const montoMinimo = productoSeleccionado?.precio ?? 0
+  const pagaCon = Number(pagaConInput) || 0
+  const vuelto = pagaCon >= nuevaVenta.monto ? pagaCon - nuevaVenta.monto : 0
 
   useEffect(() => {
     fetch(`${API}/ventas`)
@@ -58,6 +84,9 @@ export default function VentasPage() {
     fetch(`${API}/productos`)
       .then((r) => r.json())
       .then(setProductos)
+    fetch(`${API}/clientes`)
+      .then((r) => r.json())
+      .then(setClientes)
   }, [])
 
   async function toggleEstado(id: number) {
@@ -77,9 +106,27 @@ export default function VentasPage() {
     }
   }
 
+  async function eliminarVenta(id: number) {
+    const v = ventas.find((x) => x.id === id)
+    if (!v) return
+    if (v.estado === 'Completado' && !confirm('Esta venta ya está completada. ¿Eliminarla también devolverá el stock. ¿Continuar?')) return
+    if (!confirm('¿Eliminar esta venta?')) return
+    const res = await fetch(`${API}/ventas/${id}`, { method: 'DELETE' })
+    if (res.ok) {
+      setVentas((prev) => prev.filter((x) => x.id !== id))
+    }
+  }
+
+  function abrirEditar(v: Venta) {
+    setNuevaVenta({ productoId: v.productoId, cliente: v.cliente, monto: Number(v.monto), metodo: v.metodo })
+    setErrorForm('')
+    setModalAbierto(true)
+  }
+
   function abrirModal() {
     setNuevaVenta(ventaVacia)
     setErrorForm('')
+    setPagaConInput('')
     setModalAbierto(true)
   }
 
@@ -93,6 +140,14 @@ export default function VentasPage() {
       setErrorForm('Completa todos los campos para realizar la venta.')
       return
     }
+    if (nuevaVenta.monto < montoMinimo) {
+      setErrorForm(`El monto debe ser mayor o igual a Q.${montoMinimo}`)
+      return
+    }
+    if (nuevaVenta.metodo === 'Efectivo' && pagaCon < nuevaVenta.monto) {
+      setErrorForm('El pago en efectivo debe cubrir el monto total')
+      return
+    }
     setErrorForm('')
 
     const res = await fetch(`${API}/ventas`, {
@@ -103,11 +158,25 @@ export default function VentasPage() {
     if (res.ok) {
       const creada = await res.json()
       setVentas((prev) => [...prev, creada])
+      setFactura({
+        id: creada.id,
+        producto: creada.producto?.nombre ?? '—',
+        cliente: creada.cliente,
+        monto: Number(creada.monto),
+        metodo: creada.metodo,
+        vuelto,
+        fecha: new Date().toLocaleString('es'),
+      })
       cerrarModal()
+      setPagaConInput('')
     } else {
       const err = await res.json()
       setErrorForm(err.message ?? 'Error al crear la venta')
     }
+  }
+
+  function cerrarFactura() {
+    setFactura(null)
   }
 
   const filtradas = ventas.filter((v) => {
@@ -129,7 +198,7 @@ export default function VentasPage() {
           <h1 className="text-2xl font-bold text-slate-900">Ventas</h1>
           <p className="mt-1 text-sm text-slate-500">
             {ventas.length} ventas &middot; Total filtrado:{' '}
-            <span className="font-semibold text-slate-900">${totalMonto.toLocaleString()}</span>
+            <span className="font-semibold text-slate-900">Q.{totalMonto.toLocaleString()}</span>
           </p>
         </div>
 
@@ -181,7 +250,7 @@ export default function VentasPage() {
               <th className="px-5 py-3 font-medium text-slate-500">Monto</th>
               <th className="px-5 py-3 font-medium text-slate-500">Método</th>
               <th className="px-5 py-3 font-medium text-slate-500">Estado</th>
-              <th className="px-5 py-3 font-medium text-slate-500">Acción</th>
+              <th className="px-5 py-3 font-medium text-slate-500">Acciones</th>
             </tr>
           </thead>
           <tbody>
@@ -192,7 +261,7 @@ export default function VentasPage() {
                 </td>
                 <td className="px-5 py-3.5 font-medium text-slate-900">{v.producto?.nombre ?? '—'}</td>
                 <td className="px-5 py-3.5 text-slate-600">{v.cliente}</td>
-                <td className="px-5 py-3.5 font-medium text-slate-900">${Number(v.monto).toLocaleString()}</td>
+                <td className="px-5 py-3.5 font-medium text-slate-900">Q.{Number(v.monto).toLocaleString()}</td>
                 <td className="px-5 py-3.5 text-slate-500">{v.metodo}</td>
                 <td className="px-5 py-3.5">
                   <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${badgeEstado[v.estado]}`}>
@@ -200,12 +269,27 @@ export default function VentasPage() {
                   </span>
                 </td>
                 <td className="px-5 py-3.5">
-                  <button
-                    onClick={() => toggleEstado(v.id)}
-                    className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-200"
-                  >
-                    Cambiar estado
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => toggleEstado(v.id)}
+                      className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-200"
+                      title="Cambiar estado (Completado → Pendiente → Cancelado)"
+                    >
+                      Estado
+                    </button>
+                    <button
+                      onClick={() => abrirEditar(v)}
+                      className="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-600 transition-colors hover:bg-blue-100"
+                    >
+                      Editar
+                    </button>
+                    <button
+                      onClick={() => eliminarVenta(v.id)}
+                      className="rounded-lg bg-red-50 px-2.5 py-1 text-xs font-medium text-red-600 transition-colors hover:bg-red-100"
+                    >
+                      Eliminar
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -228,11 +312,65 @@ export default function VentasPage() {
             <div key={estado} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
               <p className="text-xs font-medium uppercase tracking-wider text-slate-400">{estado}</p>
               <p className="mt-1 text-2xl font-bold text-slate-900">{count}</p>
-              <p className="mt-0.5 text-xs text-slate-400">${total.toLocaleString()}</p>
+              <p className="mt-0.5 text-xs text-slate-400">Q.{total.toLocaleString()}</p>
             </div>
           )
         })}
       </div>
+
+      {factura && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={cerrarFactura}>
+          <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-4 text-center">
+              <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100">
+                <svg className="h-5 w-5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                </svg>
+              </div>
+              <h2 className="text-lg font-bold text-slate-900">Preprivado</h2>
+              <p className="text-xs text-slate-400">Factura de venta</p>
+            </div>
+            <div className="border-t border-slate-100 pt-4 space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-slate-500">No. Factura</span>
+                <span className="font-medium text-slate-900">{factura.id}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Fecha</span>
+                <span className="text-slate-900">{factura.fecha}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Producto</span>
+                <span className="font-medium text-slate-900">{factura.producto}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Cliente</span>
+                <span className="text-slate-900">{factura.cliente}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Método de pago</span>
+                <span className="text-slate-900">{factura.metodo}</span>
+              </div>
+              <div className="border-t border-slate-100 pt-2 flex justify-between">
+                <span className="font-semibold text-slate-900">Total</span>
+                <span className="font-bold text-slate-900">Q.{factura.monto.toLocaleString()}</span>
+              </div>
+              {factura.vuelto > 0 && (
+                <div className="flex justify-between text-emerald-600">
+                  <span className="font-medium">Vuelto</span>
+                  <span className="font-bold">Q.{factura.vuelto.toFixed(2)}</span>
+                </div>
+              )}
+            </div>
+            <button
+              onClick={cerrarFactura}
+              className="mt-5 w-full rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-700"
+            >
+              Cerrar
+            </button>
+          </div>
+        </div>
+      )}
 
       {modalAbierto && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
@@ -260,13 +398,17 @@ export default function VentasPage() {
                 <label className="mb-1 block text-xs font-medium text-slate-600">Producto</label>
                 <select
                   value={nuevaVenta.productoId}
-                  onChange={(e) => setNuevaVenta({ ...nuevaVenta, productoId: Number(e.target.value) })}
+                  onChange={(e) => {
+                    const id = Number(e.target.value)
+                    const p = productos.find((x) => x.id === id)
+                    setNuevaVenta({ ...nuevaVenta, productoId: id, monto: p?.precio ?? 0 })
+                  }}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 transition-colors focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200"
                 >
                   <option value={0}>Seleccionar producto…</option>
                   {productos.filter((p) => p.estado === 'Activo' && p.stock > 0).map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.nombre} (${p.precio} — Stock: {p.stock})
+                      {p.nombre} (Q.{p.precio} — Stock: {p.stock})
                     </option>
                   ))}
                 </select>
@@ -274,18 +416,37 @@ export default function VentasPage() {
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-600">Cliente</label>
                 <input
-                  type="text" placeholder="Nombre del cliente" value={nuevaVenta.cliente}
+                  type="text" list="lista-clientes" placeholder="Nombre del cliente" value={nuevaVenta.cliente}
                   onChange={(e) => setNuevaVenta({ ...nuevaVenta, cliente: e.target.value })}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 transition-colors focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200"
                 />
+                <datalist id="lista-clientes">
+                  {clientes.filter((c) => c.estado === 'Activo').map((c) => (
+                    <option key={c.id} value={c.nombre} />
+                  ))}
+                </datalist>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600">Monto ($)</label>
+                <label className="mb-1 block text-xs font-medium text-slate-600">Monto (Q.)</label>
                 <input
-                  type="number" min={0.01} step={0.01} placeholder="0.00" value={nuevaVenta.monto || ''}
+                  type="number" min={montoMinimo || 0.01} step={0.01} placeholder="0.00" value={nuevaVenta.monto || ''}
                   onChange={(e) => setNuevaVenta({ ...nuevaVenta, monto: Number(e.target.value) })}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 transition-colors focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200"
                 />
+                {montoMinimo > 0 && (
+                  <p className="mt-1 text-xs text-slate-400">Precio del producto: Q.{montoMinimo}</p>
+                )}
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-600">Paga con (Q.)</label>
+                <input
+                  type="number" min={0} step={0.01} placeholder="0.00" value={pagaConInput}
+                  onChange={(e) => setPagaConInput(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 transition-colors focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200"
+                />
+                {pagaCon >= nuevaVenta.monto && nuevaVenta.monto > 0 && (
+                  <p className="mt-1 text-xs font-medium text-emerald-600">Vuelto: Q.{vuelto.toFixed(2)}</p>
+                )}
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-600">Método de pago</label>

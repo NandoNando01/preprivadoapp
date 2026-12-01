@@ -148,7 +148,7 @@ export default function ProductosPage() {
               <tr key={p.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/50">
                 <td className="px-5 py-3.5 font-medium text-slate-900">{p.nombre}</td>
                 <td className="px-5 py-3.5 text-slate-500">{p.categoria}</td>
-                <td className="px-5 py-3.5 text-slate-900">${p.precio.toLocaleString()}</td>
+                <td className="px-5 py-3.5 text-slate-900">Q.{p.precio.toLocaleString()}</td>
                 <td className="px-5 py-3.5">
                   <span className={p.stock <= 20 ? 'font-medium text-amber-600' : 'text-slate-600'}>
                     {p.stock} {p.stock === 0 && '(sin stock)'}
@@ -230,7 +230,7 @@ export default function ProductosPage() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-600">Precio ($)</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-600">Precio (Q.)</label>
                   <input
                     type="number" min={0} value={form.precio || ''}
                     onChange={(e) => setForm({ ...form, precio: Number(e.target.value) })}

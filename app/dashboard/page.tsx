@@ -7,14 +7,25 @@ const API = 'http://localhost:3001'
 function BarChart({ data, color }: { data: { label: string; value: number }[]; color: string }) {
   const max = Math.max(...data.map((d) => d.value), 1)
   return (
-    <div className="flex items-end gap-2 h-32">
-      {data.map((d) => (
-        <div key={d.label} className="flex flex-col items-center gap-1 flex-1">
-          <span className="text-[10px] font-medium text-slate-600">{d.value}</span>
-          <div className="w-full rounded-t-md transition-all duration-500" style={{ height: `${(d.value / max) * 100}%`, backgroundColor: color }} />
-          <span className="text-[10px] text-slate-400 truncate w-full text-center">{d.label}</span>
-        </div>
-      ))}
+    <div className="w-full" style={{ height: '200px' }}>
+      <div className="flex items-end gap-1.5 px-1" style={{ height: '170px' }}>
+        {data.map((d) => {
+          const barH = Math.max((d.value / max) * 150, 10)
+          return (
+            <div key={d.label} className="flex flex-col items-center gap-0.5 flex-1 justify-end" style={{ height: '100%' }}>
+              <span className="text-[10px] font-medium text-slate-600 leading-none shrink-0">{d.value}</span>
+              <div className="w-7 shrink-0 rounded-t-md transition-all duration-500" style={{ height: `${barH}px`, backgroundColor: color }} />
+            </div>
+          )
+        })}
+      </div>
+      <div className="flex gap-1.5 px-1">
+        {data.map((d) => (
+          <div key={d.label} className="flex-1 text-center">
+            <span className="text-[10px] text-slate-400">{d.label}</span>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
@@ -30,17 +41,17 @@ function DonutChart({ segments }: { segments: { label: string; value: number; co
 
   return (
     <div className="flex items-center gap-6">
-      <svg viewBox="0 0 100 100" className="w-28 h-28 -rotate-90">
-        {slices.map((seg) => {
+      <svg viewBox="0 0 100 100" className="w-28 h-28">
+        {slices.map((seg, idx) => {
           const r = 40
           const cx = 50, cy = 50
-          const startAngle = (seg.start / 100) * 360
-          const endAngle = (seg.end / 100) * 360
+          const startAngle = (seg.start / 100) * 360 - 90
+          const endAngle = (seg.end / 100) * 360 - 90
           const x1 = cx + r * Math.cos((startAngle * Math.PI) / 180)
           const y1 = cy + r * Math.sin((startAngle * Math.PI) / 180)
           const x2 = cx + r * Math.cos((endAngle * Math.PI) / 180)
           const y2 = cy + r * Math.sin((endAngle * Math.PI) / 180)
-          const largeArc = endAngle - startAngle > 180 ? 1 : 0
+          const largeArc = (seg.end - seg.start) / 100 > 0.5 ? 1 : 0
           return (
             <path
               key={seg.label}
@@ -162,10 +173,10 @@ export default function DashboardPage() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          { titulo: 'Ventas hoy', valor: `$${stats.totalHoy.toLocaleString()}`, cambio: `${stats.ventasHoy} ventas`, desc: 'completadas hoy', icon: 'M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z', bg: 'bg-violet-50', border: 'border-violet-200', text: 'text-violet-700', badge: 'bg-violet-100 text-violet-700' },
+          { titulo: 'Ventas hoy', valor: `Q.${stats.totalHoy.toLocaleString()}`, cambio: `${stats.ventasHoy} ventas`, desc: 'completadas hoy', icon: 'M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z', bg: 'bg-violet-50', border: 'border-violet-200', text: 'text-violet-700', badge: 'bg-violet-100 text-violet-700' },
           { titulo: 'Productos activos', valor: String(stats.activos), cambio: `${stats.totalProductos} totales`, desc: `${stats.stockTotal} unidades`, icon: 'm20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5m8.25 3v6.75m0 0-3-3m3 3 3-3M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z', bg: 'bg-emerald-50', border: 'border-emerald-200', text: 'text-emerald-700', badge: 'bg-emerald-100 text-emerald-700' },
-          { titulo: 'Valor inventario', valor: `$${stats.valorInventario.toLocaleString()}`, cambio: `${stats.criticos} críticos`, desc: 'con stock ≤ 5', icon: 'M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 21.75h16.5A2.25 2.25 0 0 0 22.5 19.5v-15a2.25 2.25 0 0 0-2.25-2.25H3.75A2.25 2.25 0 0 0 1.5 4.5v15a2.25 2.25 0 0 0 2.25 2.25Z', bg: 'bg-blue-50', border: 'border-blue-200', text: 'text-blue-700', badge: 'bg-blue-100 text-blue-700' },
-          { titulo: 'Ticket promedio', valor: `$${Math.round(stats.promedioVenta).toLocaleString()}`, cambio: `${stats.completadas} ventas`, desc: 'completadas totales', icon: 'M3 4.5h14.25M3 9h9.75M3 13.5h5.25m5.25-.75L17.25 9m0 0L21 12.75M17.25 9v12', bg: 'bg-amber-50', border: 'border-amber-200', text: 'text-amber-700', badge: 'bg-amber-100 text-amber-700' },
+          { titulo: 'Valor inventario', valor: `Q.${stats.valorInventario.toLocaleString()}`, cambio: `${stats.criticos} críticos`, desc: 'con stock ≤ 5', icon: 'M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 21.75h16.5A2.25 2.25 0 0 0 22.5 19.5v-15a2.25 2.25 0 0 0-2.25-2.25H3.75A2.25 2.25 0 0 0 1.5 4.5v15a2.25 2.25 0 0 0 2.25 2.25Z', bg: 'bg-blue-50', border: 'border-blue-200', text: 'text-blue-700', badge: 'bg-blue-100 text-blue-700' },
+          { titulo: 'Ticket promedio', valor: `Q.${Math.round(stats.promedioVenta).toLocaleString()}`, cambio: `${stats.completadas} ventas`, desc: 'completadas totales', icon: 'M3 4.5h14.25M3 9h9.75M3 13.5h5.25m5.25-.75L17.25 9m0 0L21 12.75M17.25 9v12', bg: 'bg-amber-50', border: 'border-amber-200', text: 'text-amber-700', badge: 'bg-amber-100 text-amber-700' },
         ].map((card) => (
           <div key={card.titulo} className={`rounded-xl border ${card.border} ${card.bg} p-5 shadow-sm transition-all hover:shadow-md hover:-translate-y-0.5`}>
             <div className="flex items-start justify-between">
@@ -283,7 +294,7 @@ export default function DashboardPage() {
               <tr key={i} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/50 transition-colors">
                 <td className="px-5 py-3.5 font-medium text-slate-900">{vta.producto?.nombre ?? '—'}</td>
                 <td className="px-5 py-3.5 text-slate-600">{vta.cliente}</td>
-                <td className="px-5 py-3.5 text-slate-900">${Number(vta.monto).toLocaleString()}</td>
+                <td className="px-5 py-3.5 text-slate-900">Q.{Number(vta.monto).toLocaleString()}</td>
                 <td className="px-5 py-3.5">
                   <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${badgeClass[vta.estado]}`}>{vta.estado}</span>
                 </td>
